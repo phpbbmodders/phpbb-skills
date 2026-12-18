@@ -45,7 +45,7 @@ gdbus call --session --dest org.gnome.Orca.Service \
   --method org.gnome.Orca.Module.ExecuteRuntimeSetter SayAllOnLoad '<false>'
 ```
 
-`ListRuntimeSetters` on the same object lists the available settings. With scripted (CDP) input, Orca's speech for an event can be written only when the next event arrives: after the last step, move focus once more (Tab away) before reading the log, or the final announcement, often a live-region update, is missing. Playwright's browsers live outside a private `XDG_CACHE_HOME`; pass `PLAYWRIGHT_BROWSERS_PATH` when the cache is isolated.
+`ListRuntimeSetters` on the same object lists the available settings. Orca's debug log also records a steady stream of non-speech events, so to wait for Orca to finish speaking, watch the `SPEECH OUTPUT` lines rather than the file size. The runner opens the log line-buffered: with Orca's default buffering, announcements reached the file only in 8 KB blocks or at exit, which looked like Orca lagging a step behind. Playwright's browsers live outside a private `XDG_CACHE_HOME`; pass `PLAYWRIGHT_BROWSERS_PATH` when the cache is isolated.
 
 ## Observe real reader output
 

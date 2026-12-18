@@ -9,6 +9,7 @@ handling and speech generation run, and each announcement is written to the
 debug log as ``SPEECH OUTPUT:``; only the audio backend is left off.
 """
 import argparse
+import builtins
 import os
 from pathlib import Path
 import runpy
@@ -63,6 +64,16 @@ def main() -> int:
         sys.argv += ['--disable', 'braille', '--user-prefs', str(args.prefs_dir)]
     launcher = runpy.run_path(str(args.entrypoint), run_name='isolated_orca')
     entry = launcher['main']
+    # Orca opens its debug log with normal buffering, so announcements would only
+    # reach the file in 8 KB blocks or at exit: open that one file line-buffered
+    debug_log = str(args.debug_log)
+
+    def open_line_buffered(file, mode='r', *rest, **options):
+        if str(file) == debug_log and 'w' in mode and not rest and 'buffering' not in options:
+            options['buffering'] = 1
+        return builtins.open(file, mode, *rest, **options)
+
+    entry.__globals__['open'] = open_line_buffered
     # A host reader can coexist with this private session. Never replace it.
     for guard in ('otherOrcas', 'other_orcas'):
         if guard in entry.__globals__:
