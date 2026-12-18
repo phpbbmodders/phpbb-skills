@@ -6,7 +6,7 @@ Inspect the OS release and installed tools first. Typical requirements are Orca,
 
 Prefer the installed supported reader. When temporary extraction is appropriate, obtain the OS repository's actual package URI and expected size/hash through package-manager metadata, download that exact package with a finite timeout, verify its digest, and extract with `dpkg-deb -x` into a fresh temporary directory. Inspect its launcher and dependencies. Do not reuse a remembered URL/version/hash as a universal pin or install an arbitrary newer reader into an older OS.
 
-An Ubuntu Jammy exercise used Orca 42.0 from the matching repository. That is an observed setup, not a recommendation or a substitute for a caller's pinned NVDA, JAWS, or VoiceOver references. Record the actual reader/browser versions and any reader exceptions.
+An Ubuntu Jammy exercise used Orca 42.0 from the matching repository; an Ubuntu 26.04 exercise used the installed Orca 50.3 package with Chromium 160 from Playwright. That is an observed setup, not a recommendation or a substitute for a caller's pinned NVDA, JAWS, or VoiceOver references. Record the actual reader/browser versions and any reader exceptions.
 
 ## Launch a private session
 
@@ -32,6 +32,20 @@ xvfb-run -a dbus-run-session -- env \
 Run the browser test inside the **same** private display/D-Bus session. An orchestrator should start the reader as a child, launch a headed Chromium with `--force-renderer-accessibility`, execute the test, then terminate/wait for its reader in `finally`, escalating to a kill only for that owned child after a short grace period. Apply a finite outer timeout with a kill grace period so initialization cannot hang indefinitely. Do not kill processes by a broad `orca` or browser name.
 
 The bundled runner disables only the audio backend. It also bypasses Orca's user-wide process-name single-instance check **only after requiring the isolated-session marker and display/D-Bus environment**; it does not call the launcher's cleanup/replace path. This is needed because that guard can reject a genuinely separate test session when a host reader is present. Never apply this override to the real desktop.
+
+## Orca 50 differences
+
+Orca 50 keeps its settings in GSettings and its preferences under `$XDG_DATA_HOME/orca`; it has no `--user-prefs` or `--disable` options. With the newer launcher the runner points `XDG_DATA_HOME` at `--prefs-dir` and uses the in-memory GSettings backend, so nothing reaches the user's own settings. Set the XDG variables **before** `dbus-run-session`, so services the private bus starts inherit them too.
+
+Orca 50 reads a newly loaded page aloud by default, and its browse-mode caret moves real focus as it reads, which steals focus from scripted steps. Turn that off for a test through Orca's own D-Bus remote control in the private session:
+
+```bash
+gdbus call --session --dest org.gnome.Orca.Service \
+  --object-path /org/gnome/Orca/Service/DocumentPresenter \
+  --method org.gnome.Orca.Module.ExecuteRuntimeSetter SayAllOnLoad '<false>'
+```
+
+`ListRuntimeSetters` on the same object lists the available settings. With scripted (CDP) input, Orca's speech for an event can be written only when the next event arrives: after the last step, move focus once more (Tab away) before reading the log, or the final announcement, often a live-region update, is missing. Playwright's browsers live outside a private `XDG_CACHE_HOME`; pass `PLAYWRIGHT_BROWSERS_PATH` when the cache is isolated.
 
 ## Observe real reader output
 
