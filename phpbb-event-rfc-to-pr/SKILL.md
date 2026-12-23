@@ -116,10 +116,16 @@ If already cloned, just make sure `upstream` is fetched fresh before branching (
 
    **On Conflict, immediately open the second PR yourself — do not just note it and move on.** Confirmed directly by a phpBB maintainer: "You need to make a 2nd PR for the master too." Treat the bot's message as a literal to-do assigned to you, not a note that the core team will handle it later:
    1. Diff the file between branches at your edit location to see what actually diverged (`diff <(git show upstream/3.3.x:<path>) <(git show upstream/master:<path>)`) — don't assume the conflict means your `3.3.x` patch is wrong. Confirmed example: PHPBB-17725/26/27's `mcp_warn.php`/`mcp_notes.php` edits all conflicted because master had already replaced `phpbb_get_user_avatar()` — the exact line each event sat next to — with a new `avatar.helper` service, unrelated to any of those patches.
-   2. `git checkout master && git checkout -b ticket/<id>-master` (the `-master` suffix is phpBB's real convention for this, seen in merged history).
-   3. Reimplement the same event against master's current code at the same conceptual insertion point, adapting to whatever diverged (new service, moved code block, renamed variable, etc.) — re-derive the variables from what's actually available on master, don't just copy the 3.3.x diff.
-   4. Repeat steps 4–7 (validate, commit referencing the same `PHPBB-<id>` and the first PR number, push, open PR targeting `master`) for this second PR.
-   A ticket that touches diverged code isn't done after one PR — it's done when both the `3.3.x` PR shows a clean forward-merge (or never needed one) and, if it didn't, the `master` PR exists too.
+   2. Finish the `3.3.x` branch first. Then branch off master and **merge the `3.3.x` branch into it** — never start the master branch from scratch:
+      ```bash
+      git checkout -b ticket/<id>-master upstream/master   # -master suffix is phpBB's convention
+      git merge --no-ff ticket/<id>                         # conflicts expected; resolve them here
+      ```
+      This is phpBB's documented procedure ("Merging to 3.3.x and master with different patches" in `development/git.rst`). The merge commit records that the 3.3.x→master conflict is resolved, so the merger's later `git merge 3.3.x` into master is clean. Without it a maintainer has to redo the merge on your master branch: marc1706 had to do exactly that on `phpbb/phpbb#7106` and asked for this workflow ("create a PR branch based on master, merge the PR branch for 3.3.x into the master one").
+   3. Resolve the conflicts by adapting the event to master's current code at the same conceptual insertion point (new service, moved code block, renamed variable, etc.). Re-derive the variables from what master actually has; don't paste the 3.3.x hunk back in. Further fixes for master go in follow-up commits on top of the merge.
+   4. Repeat steps 4–7 (validate, push, open the PR against `master`, referencing the same `PHPBB-<id>` and the first PR number) for this second PR.
+   5. Any later commit pushed to the `3.3.x` branch must be merged into the `-master` branch again (`git merge --no-ff ticket/<id>` on `ticket/<id>-master`), then pushed. Check with `git merge-base --is-ancestor origin/ticket/<id> origin/ticket/<id>-master`; it must succeed before you report the pair as ready.
+   A ticket that touches diverged code isn't done after one PR. It's done when the `3.3.x` PR shows a clean forward-merge (or never needed one), or, if it didn't, when the `master` PR exists and its branch contains the whole `3.3.x` branch.
 
 9. **Report back**: give the user every PR URL from this ticket (one or two) and tell them explicitly to paste them into the ticket's **GitHub Pull Request URL** field(s) — don't do that step yourself, it's a tracker action on their account. Don't post PR comments, tracker comments, or anything else without separately showing the exact text and getting a yes first.
 
