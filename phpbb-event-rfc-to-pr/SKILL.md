@@ -51,9 +51,19 @@ If already cloned, just make sure `upstream` is fetched fresh before branching (
    git checkout <branch> && git checkout -b ticket/<id>
    ```
 
-3. **Implement exactly what the ticket describes**, matching the LOCATION precisely (`grep`/`Read` the real file first — don't assume the RFC's line numbers or surrounding code are still accurate). Match the file's existing docblock/whitespace conventions exactly (tabs, alignment) rather than reformatting.
+3. **Implement exactly what the ticket describes**, matching the LOCATION precisely (`grep`/`Read` the real file first — don't assume the RFC's line numbers or surrounding code are still accurate). Match the file's existing whitespace conventions (tabs, `@var` column alignment) and don't reformat existing code. The one exception is the asterisks in a new docblock, covered below.
 
    - **New PHP event:** insert the `@event`/`@var`/`@since` docblock + `trigger_event()` call at the described point, using the same style as neighboring `trigger_event()` calls in that file (check one first for exact convention — spacing, `array(...)` vs `[...]`, etc.).
+   - **Align the asterisks in every new docblock:** indent each line after `/**` by the same tabs plus one space, so all the asterisks line up vertically. Do this even when neighboring docblocks in the file use the older style without the space, and leave those existing docblocks alone. A phpBB reviewer asked for this on `phpbb/phpbb#7252`, citing the [phpDocumentor guide](https://docs.phpdoc.org/guide/guides/docblocks.html). The event exporter accepts it.
+     ```php
+     /**
+      * Modify the example data before assigning it to the template
+      *
+      * @event core.example_modify_template_data
+      * @var	array	template_data	Array with the template data
+      * @since 3.3.21-RC1
+      */
+     ```
    - **Extending an existing event with a new variable:** add the var to both the docblock (`@var` line) and the `$vars` array, and add `@changed <version> Added <var_name> var` to the docblock — this is core's established convention for documenting an added variable (verified across `viewtopic.php`, `search.php`, `posting.php`, etc.), not a placeholder.
    - **New template event:** insert `{% EVENT event_name %}` (current Twig syntax — never the deprecated `<!-- EVENT name -->` HTML-comment form) at the exact described position, then hand-add an alphabetically-ordered entry to `phpBB/docs/events.md` in the same format as its neighbors (`* Locations:` / `* Since:` / `* Purpose:`). PHP events do **not** get a `docs/events.md` entry — their listing is auto-generated from the docblock.
    - **Determining `@since`/`@changed` version:** read the branch's actual version constant (`phpBB/includes/constants.php`, `PHPBB_VERSION`) to find the current tagged release, then use the next one — `X.Y.(Z+1)-RC1` on 3.3.x, `4.0.0-a(N+1)` on master (check the highest `@since 4.0.0-a*` already in the codebase to find N). Never leave `@since` as a "to be filled in" placeholder — older tutorials show that, but real merged PRs always ship a concrete guessed version.
